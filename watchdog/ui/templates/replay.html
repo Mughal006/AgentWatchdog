@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Replay {{ session.id|short }} · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Replay <span class="muted small mono">{{ session.id|short(12) }}</span></h1>
+    <p class="muted">Walk through every step. Use ← → keys to navigate.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/sessions/{{ session.id }}">← back to session</a>
+  </div>
+</section>
+
+<div class="replay">
+  <div class="replay-stepper">
+    <button id="prev" class="btn">◀ prev</button>
+    <span id="position" class="muted small mono"></span>
+    <button id="next" class="btn">next ▶</button>
+  </div>
+
+  <div class="split">
+    <div id="step-pane" class="panel"></div>
+    <aside id="diff-pane" class="panel inspector">
+      <h3>State diff</h3>
+      <pre class="block" id="diff-content">(loading...)</pre>
+    </aside>
+  </div>
+</div>
+
+<script>
+  const rsteps = [
+    {% for rs in rsteps %}
+      {
+        index: {{ rs.index }},
+        step: {
+          id: "{{ rs.step.id }}",
+          function_name: {{ (rs.step.function_name or '')|tojson }},
+          model: {{ (rs.step.model or '')|tojson }},
+          provider: {{ (rs.step.provider or '')|tojson }},
+          latency_ms: {{ rs.step.latency_ms }},
+          prompt_tokens: {{ rs.step.prompt_tokens }},
+          completion_tokens: {{ rs.step.completion_tokens }},
+          total_tokens: {{ rs.step.total_tokens }},
+          cost_usd: {{ rs.step.cost_usd }},
+          error: {{ (rs.step.error or '')|tojson }},
+          timestamp: {{ rs.step.timestamp|tojson }},
+          prompt: {{ rs.step.prompt|tojson if rs.step.prompt else 'null' }},
+          response: {{ rs.step.response|tojson if rs.step.response else 'null' }}
+        },
+        diff_text: {{ render_diff(rs.diff)|tojson }}
+      }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  let idx = 0;
+  const stepPane = document.getElementById("step-pane");
+  const diffEl = document.getElementById("diff-content");
+  const posEl = document.getElementById("position");
+  const total = rsteps.length;
+
+  function render() {
+    if (!total) {
+      stepPane.innerHTML = "<div class='empty'>No steps to replay.</div>";
+      return;
+    }
+    const rs = rsteps[idx];
+    const s = rs.step;
+    posEl.textContent = `step ${idx + 1} / ${total}`;
+    stepPane.innerHTML = `
+      <h3>${s.function_name || s.model || "step"}</h3>
+      <dl class="kv">
+        <dt>Time</dt><dd class="muted">${s.timestamp}</dd>
+        <dt>Model</dt><dd class="mono">${s.provider || '-'} / ${s.model || '-'}</dd>
+        <dt>Latency</dt><dd>${s.latency_ms.toFixed(1)} ms</dd>
+        <dt>Tokens</dt><dd>${s.prompt_tokens} / ${s.completion_tokens} (${s.total_tokens} total)</dd>
+        <dt>Cost</dt><dd>$${s.cost_usd.toFixed(6)}</dd>
+        ${s.error ? `<dt>Error</dt><dd class="danger">${s.error}</dd>` : ""}
+      </dl>
+      ${s.prompt ? `<h4>Prompt</h4><pre class="block">${escape(JSON.stringify(s.prompt, null, 2))}</pre>` : ""}
+      ${s.response ? `<h4>Response</h4><pre class="block">${escape(JSON.stringify(s.response, null, 2))}</pre>` : ""}
+    `;
+    diffEl.textContent = rs.diff_text;
+  }
+
+  function escape(s) {
+    return (s || "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
+  }
+
+  document.getElementById("prev").addEventListener("click", () => {
+    if (idx > 0) { idx--; render(); }
+  });
+  document.getElementById("next").addEventListener("click", () => {
+    if (idx < total - 1) { idx++; render(); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") document.getElementById("prev").click();
+    if (e.key === "ArrowRight") document.getElementById("next").click();
+  });
+
+  render();
+</script>
+{% endblock %}

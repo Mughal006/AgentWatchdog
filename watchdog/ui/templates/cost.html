@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Cost · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Cost</h1>
+  <p class="muted">Estimates based on built-in pricing tables. Never used for billing.</p>
+</section>
+
+<section class="cards">
+  <div class="card">
+    <div class="card-label">Total spend (estimate)</div>
+    <div class="card-value">${{ "%.4f"|format(total_cost) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total tokens</div>
+    <div class="card-value">{{ "{:,}".format(total_tokens) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Projected daily</div>
+    <div class="card-value">
+      {% if timeline_cost|length %}
+        ${{ "%.4f"|format(timeline_cost[-1]) }}
+      {% else %}-{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Cost timeline</h2></div>
+  <div id="cost-timeline" class="chart-host"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>By model</h2></div>
+  {% if by_model %}
+  <table class="data">
+    <thead><tr><th>Model</th><th class="r">Cost</th><th class="r">Tokens</th></tr></thead>
+    <tbody>
+      {% for m in by_model %}
+      <tr>
+        <td class="mono">{{ m.model }}</td>
+        <td class="r">${{ "%.4f"|format(m.cost) }}</td>
+        <td class="r">{{ "{:,}".format(m.tokens) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="empty">No model usage yet.</p>
+  {% endif %}
+</section>
+
+<script>
+  const days = {{ timeline_days|tojson }};
+  const cost = {{ timeline_cost|tojson }};
+  if (days && days.length) {
+    const w = 800, h = 220, m = {l: 50, r: 16, t: 16, b: 32};
+    const svg = d3.select("#cost-timeline").append("svg")
+      .attr("viewBox", `0 0 ${w} ${h}`)
+      .attr("width", "100%");
+    const x = d3.scalePoint().domain(days).range([m.l, w - m.r]);
+    const y = d3.scaleLinear().domain([0, Math.max(0.0001, ...cost)]).range([h - m.b, m.t]);
+    svg.append("g").attr("transform", `translate(0,${h - m.b})`)
+      .call(d3.axisBottom(x).tickValues(days.filter((_, i) => i % Math.max(1, Math.ceil(days.length / 8)) === 0)))
+      .selectAll("text").attr("fill", "var(--fg)");
+    svg.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d => `$${d.toFixed(2)}`))
+      .selectAll("text").attr("fill", "var(--fg)");
+    const line = d3.line().x((_, i) => x(days[i])).y((_, i) => y(cost[i])).curve(d3.curveMonotoneX);
+    svg.append("path").datum(cost).attr("fill", "none")
+      .attr("stroke", "var(--accent)").attr("stroke-width", 2).attr("d", line);
+    svg.selectAll("circle.point")
+      .data(cost).enter().append("circle")
+      .attr("cx", (_, i) => x(days[i])).attr("cy", (_, i) => y(cost[i]))
+      .attr("r", 3).attr("fill", "var(--accent)");
+  } else {
+    document.getElementById("cost-timeline").innerHTML = "<div class='empty'>No spend yet.</div>";
+  }
+</script>
+{% endblock %}

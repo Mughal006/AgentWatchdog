@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AgentWatchdog{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">
+      <span class="brand-mark">●</span>
+      <span class="brand-name">AgentWatchdog</span>
+      <span class="brand-tag">local-first</span>
+    </a>
+    <nav class="topnav">
+      <a href="/">Dashboard</a>
+      <a href="/sessions">Sessions</a>
+      <a href="/anomalies">Anomalies</a>
+      <a href="/cost">Cost</a>
+      <a href="/diff">Diff</a>
+      <a href="/config">Config</a>
+    </nav>
+    <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <span>v1.0.0</span>
+    <span>·</span>
+    <span>data: {{ '~/.watchdog/watchdog.db' }}</span>
+  </footer>
+
+  <script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("watchdog-theme", root.dataset.theme);
+    });
+    const saved = localStorage.getItem("watchdog-theme");
+    if (saved) document.documentElement.dataset.theme = saved;
+  </script>
+</body>
+</html>

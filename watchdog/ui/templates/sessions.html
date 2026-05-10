@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Sessions · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Sessions</h1>
+  <input id="filter" placeholder="Filter sessions (name or id)..." class="filter-input">
+</section>
+
+{% if sessions %}
+<table class="data" id="session-table">
+  <thead>
+    <tr>
+      <th>ID</th><th>Name</th><th>Agent type</th><th>Started</th>
+      <th class="r">Steps</th><th class="r">Tokens</th><th class="r">Cost</th><th class="r">Anomalies</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for s in sessions %}
+    <tr data-search="{{ s.id }} {{ (s.name or '')|lower }}">
+      <td><a href="/sessions/{{ s.id }}" class="mono">{{ s.id|short }}</a></td>
+      <td>{{ s.name or '-' }}</td>
+      <td class="muted">{{ s.agent_type or '-' }}</td>
+      <td class="muted">{{ s.started_at|fmt_dt }}</td>
+      <td class="r">{{ s.step_count }}</td>
+      <td class="r">{{ "{:,}".format(s.total_tokens) }}</td>
+      <td class="r">${{ "%.4f"|format(s.total_cost_usd) }}</td>
+      <td class="r">{% if s.anomaly_count %}<span class="badge danger">{{ s.anomaly_count }}</span>{% else %}0{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="empty">No sessions yet. Try <code>watchdog run examples/sample_agent.py</code>.</p>
+{% endif %}
+
+<script>
+  const filter = document.getElementById("filter");
+  if (filter) {
+    filter.addEventListener("input", (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll("#session-table tbody tr").forEach(row => {
+        row.style.display = row.dataset.search.includes(q) ? "" : "none";
+      });
+    });
+  }
+</script>
+{% endblock %}

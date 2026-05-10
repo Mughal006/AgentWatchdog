@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Anomalies · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Anomalies</h1>
+  <p class="muted">{{ anomalies|length }} event(s)</p>
+</section>
+
+{% if anomalies %}
+<table class="data">
+  <thead>
+    <tr><th>When</th><th>Severity</th><th>Rule</th><th>Message</th><th>Session</th></tr>
+  </thead>
+  <tbody>
+    {% for a in anomalies %}
+    <tr>
+      <td class="muted">{{ a.fired_at|fmt_dt }}</td>
+      <td><span class="badge sev-{{ a.severity }}">{{ a.severity }}</span></td>
+      <td class="mono">{{ a.rule }}</td>
+      <td>{{ a.message }}</td>
+      <td><a href="/sessions/{{ a.session_id }}" class="mono link">{{ a.session_id|short }}</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="empty">No anomalies have been recorded yet.</p>
+{% endif %}
+{% endblock %}

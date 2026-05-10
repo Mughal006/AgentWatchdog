@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Dashboard</h1>
+  <p class="muted">All data on this page lives on this machine only.</p>
+</section>
+
+<section class="cards">
+  <div class="card">
+    <div class="card-label">Total sessions</div>
+    <div class="card-value">{{ total_sessions }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total cost</div>
+    <div class="card-value">${{ "%.4f"|format(total_cost) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Anomalies</div>
+    <div class="card-value {% if total_anomalies %}danger{% endif %}">{{ total_anomalies }}</div>
+  </div>
+  <div class="card sparkcard">
+    <div class="card-label">Recent activity (last {{ sparkline_days|length }} days)</div>
+    <svg id="sparkline" viewBox="0 0 200 50" preserveAspectRatio="none"></svg>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Recent sessions</h2>
+    <a href="/sessions" class="link">view all →</a>
+  </div>
+  {% if sessions %}
+  <table class="data">
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Started</th><th class="r">Steps</th>
+          <th class="r">Tokens</th><th class="r">Cost</th><th class="r">Anomalies</th></tr>
+    </thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td><a href="/sessions/{{ s.id }}" class="mono">{{ s.id|short }}</a></td>
+        <td>{{ s.name or '-' }}</td>
+        <td class="muted">{{ s.started_at|fmt_dt }}</td>
+        <td class="r">{{ s.step_count }}</td>
+        <td class="r">{{ "{:,}".format(s.total_tokens) }}</td>
+        <td class="r">${{ "%.4f"|format(s.total_cost_usd) }}</td>
+        <td class="r">
+          {% if s.anomaly_count %}<span class="badge danger">{{ s.anomaly_count }}</span>{% else %}0{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="empty">No sessions captured yet. Run an instrumented script to get started.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Live anomaly feed</h2>
+    <span class="muted small">auto-refresh every 5s</span>
+  </div>
+  <div hx-get="/_partials/anomaly_feed" hx-trigger="load, every 5s" hx-swap="innerHTML">
+    Loading...
+  </div>
+</section>
+
+<script>
+  const data = {{ sparkline|tojson }};
+  if (data && data.length) {
+    const max = Math.max(1, ...data);
+    const w = 200, h = 50;
+    const dx = data.length > 1 ? w / (data.length - 1) : 0;
+    const points = data.map((v, i) => `${i * dx},${h - (v / max) * (h - 4) - 2}`).join(" ");
+    const svg = document.getElementById("sparkline");
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    poly.setAttribute("points", points);
+    poly.setAttribute("fill", "none");
+    poly.setAttribute("stroke", "var(--accent)");
+    poly.setAttribute("stroke-width", "1.5");
+    svg.appendChild(poly);
+  }
+</script>
+{% endblock %}

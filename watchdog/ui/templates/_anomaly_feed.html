@@ -1,0 +1,17 @@
+{% if anomalies %}
+<ul class="feed">
+  {% for a in anomalies[:8] %}
+  <li class="feed-item">
+    <span class="badge sev-{{ a.severity }}">{{ a.severity }}</span>
+    <span class="mono small muted">{{ a.fired_at|fmt_dt }}</span>
+    <span class="mono">{{ a.rule }}</span>
+    <span>{{ a.message }}</span>
+    {% if a.session_id %}
+      <a href="/sessions/{{ a.session_id }}" class="link small">jump →</a>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+  <p class="empty">No anomalies recorded.</p>
+{% endif %}

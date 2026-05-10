@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Session {{ session.id|short }} · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>{{ session.name or 'Session' }}</h1>
+    <p class="mono muted">{{ session.id }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/sessions/{{ session.id }}/replay">Replay ▶</a>
+    <a class="btn" href="/diff?a={{ session.id }}">Diff →</a>
+  </div>
+</section>
+
+<section class="cards small">
+  <div class="card"><div class="card-label">Steps</div><div class="card-value">{{ session.step_count }}</div></div>
+  <div class="card"><div class="card-label">Tokens</div><div class="card-value">{{ "{:,}".format(session.total_tokens) }}</div></div>
+  <div class="card"><div class="card-label">Cost</div><div class="card-value">${{ "%.4f"|format(session.total_cost_usd) }}</div></div>
+  <div class="card"><div class="card-label">Anomalies</div><div class="card-value {% if session.anomaly_count %}danger{% endif %}">{{ session.anomaly_count }}</div></div>
+  <div class="card"><div class="card-label">Started</div><div class="card-value small">{{ session.started_at|fmt_dt }}</div></div>
+</section>
+
+<div class="split">
+  <section class="panel">
+    <div class="panel-head"><h2>Trace graph</h2><span class="muted small">click any node for details →</span></div>
+    <div id="graph-host" class="graph-host"></div>
+  </section>
+  <aside class="panel inspector" id="inspector">
+    <div class="empty">Select a step to inspect.</div>
+  </aside>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Steps</h2></div>
+  <table class="data">
+    <thead>
+      <tr><th>#</th><th>Time</th><th>Function</th><th>Model</th>
+          <th class="r">Latency</th><th class="r">Tokens</th><th class="r">Cost</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for s in steps %}
+      <tr>
+        <td>{{ loop.index0 }}</td>
+        <td class="muted">{{ s.timestamp|fmt_dt }}</td>
+        <td>
+          <a href="#" class="link" hx-get="/_partials/step/{{ s.id }}" hx-target="#inspector">
+            {{ s.function_name or '-' }}
+          </a>
+        </td>
+        <td class="mono small">{{ s.model or '-' }}</td>
+        <td class="r">{{ "%.0f"|format(s.latency_ms) }}ms</td>
+        <td class="r">{{ "{:,}".format(s.total_tokens) }}</td>
+        <td class="r">${{ "%.4f"|format(s.cost_usd) }}</td>
+        <td>{% if s.error %}<span class="badge danger">error</span>{% else %}<span class="badge ok">ok</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if anomalies %}
+<section class="panel">
+  <div class="panel-head"><h2>Anomalies in this session</h2></div>
+  <table class="data">
+    <thead><tr><th>When</th><th>Rule</th><th>Severity</th><th>Message</th></tr></thead>
+    <tbody>
+      {% for a in anomalies %}
+      <tr>
+        <td class="muted">{{ a.fired_at|fmt_dt }}</td>
+        <td class="mono">{{ a.rule }}</td>
+        <td><span class="badge sev-{{ a.severity }}">{{ a.severity }}</span></td>
+        <td>{{ a.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<script>
+  const graph = {{ graph_json|safe }};
+  window.__renderGraph = (graph, hostId, inspectorId) => {
+    const host = document.getElementById(hostId);
+    if (!host) return;
+    host.innerHTML = "";
+    if (!graph.nodes || !graph.nodes.length) {
+      host.innerHTML = "<div class='empty'>No steps to render.</div>";
+      return;
+    }
+
+    const width = host.clientWidth || 800;
+    const height = Math.max(280, graph.nodes.length * 28 + 60);
+
+    // Build hierarchy. Synthetic root for orphan nodes.
+    const map = new Map(graph.nodes.map(n => [n.id, { ...n, children: [] }]));
+    const roots = [];
+    map.forEach(n => {
+      if (n.parent_id && map.has(n.parent_id)) {
+        map.get(n.parent_id).children.push(n);
+      } else {
+        roots.push(n);
+      }
+    });
+    const root = { id: "__root__", label: "session", children: roots };
+    const hierarchy = d3.hierarchy(root);
+    const treeLayout = d3.tree().size([height - 80, width - 240]);
+    treeLayout(hierarchy);
+
+    const svg = d3.select(host).append("svg")
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("width", "100%")
+      .attr("height", height);
+
+    const g = svg.append("g").attr("transform", "translate(120, 40)");
+
+    g.selectAll("path.link")
+      .data(hierarchy.links())
+      .enter().append("path")
+      .attr("class", "link")
+      .attr("d", d3.linkHorizontal().x(d => d.y).y(d => d.x))
+      .attr("fill", "none")
+      .attr("stroke", "var(--border-strong)")
+      .attr("stroke-width", 1);
+
+    const nodes = g.selectAll("g.node")
+      .data(hierarchy.descendants().filter(d => d.data.id !== "__root__"))
+      .enter().append("g")
+      .attr("class", "node")
+      .attr("transform", d => `translate(${d.y},${d.x})`)
+      .style("cursor", "pointer")
+      .on("click", (event, d) => {
+        const id = d.data.id;
+        htmx.ajax("GET", `/_partials/step/${id}`, `#${inspectorId}`);
+        nodes.select("circle").attr("stroke-width", 1.5);
+        d3.select(event.currentTarget).select("circle").attr("stroke-width", 3);
+      });
+
+    nodes.append("circle")
+      .attr("r", 10)
+      .attr("fill", d => {
+        if (d.data.error) return "var(--danger)";
+        if (d.data.anomalies && d.data.anomalies.length) return "var(--warn)";
+        if (d.data.model) return "var(--accent)";
+        return "var(--bg-2)";
+      })
+      .attr("stroke", "var(--border-strong)")
+      .attr("stroke-width", 1.5);
+
+    nodes.append("text")
+      .attr("dy", "0.31em")
+      .attr("x", 14)
+      .attr("text-anchor", "start")
+      .attr("font-size", 12)
+      .attr("fill", "var(--fg)")
+      .text(d => {
+        const t = d.data.function_name || d.data.model || "step";
+        return t.length > 36 ? t.slice(0, 36) + "…" : t;
+      });
+  };
+  document.addEventListener("DOMContentLoaded", () => window.__renderGraph(graph, "graph-host", "inspector"));
+</script>
+{% endblock %}

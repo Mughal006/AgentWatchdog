@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Config · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Config</h1>
+  <p class="muted">Read-only view. Edit with <code>watchdog config KEY VALUE</code>.</p>
+</section>
+
+<section class="panel">
+  <table class="data">
+    <thead><tr><th>Key</th><th>Value</th></tr></thead>
+    <tbody>
+      {% for k, v in config.items() %}
+      <tr><td class="mono">{{ k }}</td><td class="mono">{{ v }}</td></tr>
+      {% endfor %}
+      <tr><td class="mono">db_size_bytes</td><td class="mono">{{ db_size }}</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h3>About</h3>
+  <p>AgentWatchdog runs entirely on this machine. The SDK never makes outbound network requests
+     in default configuration. All session data is stored at <code>{{ config.home }}</code>.</p>
+</section>
+{% endblock %}

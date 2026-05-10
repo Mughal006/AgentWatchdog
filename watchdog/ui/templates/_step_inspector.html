@@ -1,0 +1,54 @@
+<div class="step-inspector">
+  <div class="step-inspector-head">
+    <div>
+      <div class="muted small mono">{{ step.id|short(12) }}</div>
+      <h3>{{ step.function_name or step.model or 'step' }}</h3>
+    </div>
+    {% if step.error %}<span class="badge danger">error</span>
+    {% else %}<span class="badge ok">ok</span>{% endif %}
+  </div>
+
+  <dl class="kv">
+    <dt>Time</dt><dd class="muted">{{ step.timestamp|fmt_dt }}</dd>
+    <dt>Provider / Model</dt><dd class="mono">{{ step.provider or '-' }} / {{ step.model or '-' }}</dd>
+    <dt>Latency</dt><dd>{{ "%.1f"|format(step.latency_ms) }} ms</dd>
+    <dt>Tokens</dt><dd>{{ step.prompt_tokens }} in · {{ step.completion_tokens }} out · {{ step.total_tokens }} total</dd>
+    <dt>Cost</dt><dd>${{ "%.6f"|format(step.cost_usd) }}</dd>
+    <dt>Prompt hash</dt><dd class="mono small">{{ step.prompt_hash or '-' }}</dd>
+  </dl>
+
+  {% if step.error %}
+    <h4>Error</h4>
+    <pre class="block error">{{ step.error }}</pre>
+  {% endif %}
+
+  {% if step.prompt %}
+    <h4>Prompt</h4>
+    <pre class="block">{{ step.prompt|tojson(indent=2) }}</pre>
+  {% endif %}
+
+  {% if step.response %}
+    <h4>Response</h4>
+    <pre class="block">{{ step.response|tojson(indent=2) }}</pre>
+  {% endif %}
+
+  {% if tool_calls %}
+    <h4>Tool calls ({{ tool_calls|length }})</h4>
+    {% for tc in tool_calls %}
+      <div class="tool-call">
+        <div class="mono">{{ tc.tool_name }}</div>
+        <pre class="block small">{{ tc.arguments|tojson(indent=2) }}</pre>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  {% if step.extra %}
+    <h4>Extra</h4>
+    <pre class="block small">{{ step.extra|tojson(indent=2) }}</pre>
+  {% endif %}
+
+  {% if snapshot %}
+    <h4>Snapshot</h4>
+    <pre class="block small">{{ snapshot.state_json }}</pre>
+  {% endif %}
+</div>

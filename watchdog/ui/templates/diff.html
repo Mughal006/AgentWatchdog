@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Diff · AgentWatchdog{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Cross-run diff</h1>
+</section>
+
+<form method="get" action="/diff" class="diff-form">
+  <label>Session A
+    <select name="a">
+      <option value="">— select —</option>
+      {% for s in sessions %}
+        <option value="{{ s.id }}" {% if s.id == a %}selected{% endif %}>
+          {{ s.name or s.id|short }} · {{ s.started_at|fmt_dt }}
+        </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Session B
+    <select name="b">
+      <option value="">— select —</option>
+      {% for s in sessions %}
+        <option value="{{ s.id }}" {% if s.id == b %}selected{% endif %}>
+          {{ s.name or s.id|short }} · {{ s.started_at|fmt_dt }}
+        </option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn">Compare</button>
+</form>
+
+{% if diff %}
+<section class="panel">
+  <div class="panel-head"><h2>Step-by-step</h2></div>
+  <table class="data">
+    <thead><tr><th>#</th><th>A</th><th>B</th></tr></thead>
+    <tbody>
+      {% set max_n = (diff.structure_a|length, diff.structure_b|length)|max %}
+      {% for i in range(max_n) %}
+        {% set ax = diff.structure_a[i] if i < diff.structure_a|length else None %}
+        {% set bx = diff.structure_b[i] if i < diff.structure_b|length else None %}
+        {% set match = ax == bx and ax is not none %}
+        <tr>
+          <td>{{ i }}</td>
+          <td class="mono {% if not match %}danger{% endif %}">{{ ax or '-' }}</td>
+          <td class="mono {% if not match %}danger{% endif %}">{{ bx or '-' }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Set diff</h2></div>
+  <div class="setdiff">
+    <div><h4>Only in A</h4>
+      <ul class="mono">{% for x in diff.only_in_a %}<li>{{ x }}</li>{% else %}<li class="muted">(none)</li>{% endfor %}</ul>
+    </div>
+    <div><h4>Common</h4>
+      <ul class="mono">{% for x in diff.common %}<li>{{ x }}</li>{% else %}<li class="muted">(none)</li>{% endfor %}</ul>
+    </div>
+    <div><h4>Only in B</h4>
+      <ul class="mono">{% for x in diff.only_in_b %}<li>{{ x }}</li>{% else %}<li class="muted">(none)</li>{% endfor %}</ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

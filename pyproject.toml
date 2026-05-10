@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentwatchdog"
+version = "1.0.0"
+description = "Local-first observability and debugging for AI agents"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "AI-First Dev" }]
+keywords = ["llm", "agents", "observability", "debugging", "tracing", "anthropic", "openai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Debuggers",
+]
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "anthropic>=0.30",
+    "openai>=1.30",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+watchdog = "watchdog.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/ai-first-dev/agentwatchdog"
+Issues = "https://github.com/ai-first-dev/agentwatchdog/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["watchdog"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"watchdog/ui/templates" = "watchdog/ui/templates"
+"watchdog/ui/static" = "watchdog/ui/static"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
